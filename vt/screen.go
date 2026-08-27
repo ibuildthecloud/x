@@ -218,6 +218,15 @@ func (s *Screen) ScrollRegion() uv.Rectangle {
 	return s.scroll
 }
 
+// scrollArea is the scroll region as far as the buffer can serve it. An
+// application that has not yet caught up with a resize sets margins for the
+// screen it still believes it has, and the buffer operations below index the
+// area they are given: they must never be handed rows or columns this screen
+// no longer has.
+func (s *Screen) scrollArea() uv.Rectangle {
+	return s.scroll.Intersect(s.buf.Bounds())
+}
+
 // SaveCursor saves the cursor.
 func (s *Screen) SaveCursor() {
 	s.saved = s.cur
@@ -280,7 +289,7 @@ func (s *Screen) InsertCell(n int) {
 	}
 
 	x, y := s.cur.X, s.cur.Y
-	s.buf.InsertCellArea(x, y, n, s.blankCell(), s.scroll)
+	s.buf.InsertCellArea(x, y, n, s.blankCell(), s.scrollArea())
 }
 
 // DeleteCell deletes n cells at the cursor position moving cells to the left.
@@ -291,7 +300,7 @@ func (s *Screen) DeleteCell(n int) {
 	}
 
 	x, y := s.cur.X, s.cur.Y
-	s.buf.DeleteCellArea(x, y, n, s.blankCell(), s.scroll)
+	s.buf.DeleteCellArea(x, y, n, s.blankCell(), s.scrollArea())
 }
 
 // ScrollUp scrolls the content up n lines within the given region. Lines
@@ -323,15 +332,16 @@ func (s *Screen) InsertLine(n int) bool {
 		return false
 	}
 
+	scroll := s.scrollArea()
 	x, y := s.cur.X, s.cur.Y
 
 	// Only operate if cursor Y is within scroll region
-	if y < s.scroll.Min.Y || y >= s.scroll.Max.Y ||
-		x < s.scroll.Min.X || x >= s.scroll.Max.X {
+	if y < scroll.Min.Y || y >= scroll.Max.Y ||
+		x < scroll.Min.X || x >= scroll.Max.X {
 		return false
 	}
 
-	s.buf.InsertLineArea(y, n, s.blankCell(), s.scroll)
+	s.buf.InsertLineArea(y, n, s.blankCell(), scroll)
 
 	return true
 }
@@ -347,7 +357,7 @@ func (s *Screen) DeleteLine(n int) bool {
 		return false
 	}
 
-	scroll := s.scroll
+	scroll := s.scrollArea()
 	x, y := s.cur.X, s.cur.Y
 
 	// Only operate if cursor Y is within scroll region

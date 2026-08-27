@@ -933,6 +933,30 @@ var cases = []struct {
 		pos: uv.Pos(3, 2),
 	},
 
+	{
+		// A margin left over from a taller screen is clamped: without it, the
+		// scroll region names rows the buffer no longer has.
+		name: "DECSTBM Bottom Past Screen",
+		w:    8, h: 4,
+		input: []string{
+			"\x1b[1;1H", // move to top-left
+			"\x1b[2J",   // clear screen
+			"ABC\r\n",
+			"DEF\r\n",
+			"GHI",
+			"\x1b[1;6r", // scroll region past the bottom of a 4-line screen
+			"\x1b[2;1H", // move to line 2
+			"\x1b[L",    // insert line
+		},
+		want: []string{
+			"ABC     ",
+			"        ",
+			"DEF     ",
+			"GHI     ",
+		},
+		pos: uv.Pos(0, 1),
+	},
+
 	// Set Left/Right Margins [ansi.DECSLRM]
 	{
 		name: "DECSLRM Full Screen",
@@ -1017,6 +1041,30 @@ var cases = []struct {
 			"GHI     ",
 		},
 		pos: uv.Pos(3, 2),
+	},
+
+	{
+		// The DECSLRM counterpart of "DECSTBM Bottom Past Screen": a right
+		// margin from before the last resize names columns that are gone.
+		name: "DECSLRM Right Past Screen",
+		w:    8, h: 3,
+		input: []string{
+			"\x1b[1;1H", // move to top-left
+			"\x1b[2J",   // clear screen
+			"ABC\r\n",
+			"DEF\r\n",
+			"GHI",
+			"\x1b[?69h",  // enable left/right margins
+			"\x1b[1;12s", // scroll region past the right edge of an 8-column screen
+			"\x1b[2;1H",  // move to line 2
+			"\x1b[L",     // insert line
+		},
+		want: []string{
+			"ABC     ",
+			"        ",
+			"DEF     ",
+		},
+		pos: uv.Pos(0, 1),
 	},
 
 	// Erase Character [ansi.ECH]
